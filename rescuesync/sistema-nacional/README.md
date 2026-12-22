@@ -19,7 +19,12 @@ Requiere Docker Desktop.
 
 ```bash
 cd sistema-nacional
-cp .env.example .env      # y completar JWT_SECRET y SN_INTEGRATION_PASSWORD
+cp .env.example .env  # solo la primera vez
+```
+
+Antes de iniciar, editá `.env`: reemplazá los marcadores `REPLACE_WITH_*`, generá un JWT secret aleatorio, definí la contraseña de integración y usá la misma contraseña local en `SN_DB_PASSWORD` y `DATABASE_URL`; utilizá un valor aleatorio con caracteres seguros para URL (por ejemplo, hexadecimal). No subas el archivo `.env`.
+
+```bash
 docker compose up --build
 ```
 

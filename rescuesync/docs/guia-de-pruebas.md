@@ -7,7 +7,7 @@ el Sistema Nacional accesible).
 
 ## Antes de empezar
 
-### Usuarios (contraseña `123123123`)
+## Usuarios de prueba (usar las contraseñas individuales configuradas localmente)
 
 | Usuario | Perfil | Participa en |
 |---|---|---|

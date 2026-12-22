@@ -53,31 +53,31 @@ cp .env.example .env            # solo la primera vez: si lo repetís, pisa tu .
 openssl rand -hex 32            # copiá el valor que imprime
 ```
 
-Editá `rescuesync/web-app/server/.env` y completá **dos** variables:
+Editá `rescuesync/web-app/server/.env` y completá todas las variables que tengan marcadores `REPLACE_WITH_*`, además de la clave de integración:
 
 | Variable | Valor |
 |---|---|
 | `BONITA_INTEGRATION_KEY` | el valor que imprimió `openssl rand -hex 32`. Es la clave que Bonita manda en `X-Integration-Key`; **la vas a pegar otra vez en Bonita** (parámetro `claveIntegracion`). Sin ella, `/api/internal/*` responde `503`. |
 | `SN_INTEGRATION_PASSWORD` | la clave de la cuenta `rescuesync-integracion` del Sistema Nacional (se entrega junto con el TP; no se versiona). **Copiala y pegala:** tiene letras `O` mayúsculas que se confunden con ceros. |
 
-El resto de las variables viene con valores que funcionan (`BONITA_PROCESS_NAME=Gestionar Emergencia`, base `rescuesync`, etc.).
+Generá un secreto de sesión nuevo para `SESSION_SECRET` y una contraseña local para `DB_PASSWORD`. Usá la misma contraseña en `DATABASE_URL`; utilizá un valor aleatorio con caracteres seguros para URL (por ejemplo, hexadecimal). Los marcadores son solo ejemplos y no deben usarse en un entorno activo.
 
 Levantar los servicios y crear las tablas:
 
 ```bash
 cd rescuesync/web-app
-docker compose up -d --build
-docker compose exec server npm run migrate:up
+docker compose --env-file server/.env up -d --build
+docker compose --env-file server/.env exec server npm run migrate:up
 ```
 
 Verificar que esté todo arriba:
 
 ```bash
-docker compose logs server | tail -5        # "Postgres connection established" y "listening on port 4000"
+docker compose --env-file server/.env logs server | tail -5        # "Postgres connection established" y "listening on port 4000"
 ```
 
 > Si después cambiás `server/.env`, recreá el contenedor (lee el archivo solo al crearse):
-> `docker compose up -d --force-recreate server`
+> `docker compose --env-file server/.env up -d --force-recreate server`
 
 ### 2. Sistema Nacional
 
@@ -110,7 +110,7 @@ Abrí http://localhost:5173. Sin el `.env`, el cliente corre en **modo mock** (g
 Es el paso más largo. El proceso está en el [repo de Bonita](https://github.com/JoaquinDiLorenzo/TrabajoIntegradorDSSD) (versión actual del pool: **2.11**). Pasos:
 
 1. Abrir Studio 2025.2 e importar el proyecto de Bonita desde su repo.
-2. Desplegar la organización `RescueSync.xml` (usuario por defecto `Dirección`).
+2. Desplegar la organización `RescueSync.xml` (usuario por defecto `Dirección`). Antes de desplegarla, sustituí los marcadores de contraseña de la organización en una copia local no versionada por contraseñas nuevas e individuales.
 3. En el proceso: **Configure → Local…** → actor mapping, **parámetros** y authentication. Parámetros:
 
    | Parámetro | Valor |
@@ -127,7 +127,7 @@ No hace falta `start-studio.sh`: la clave ya no se inyecta como variable de ento
 
 ### 5. Primer ingreso
 
-En http://localhost:5173 ingresá con el usuario de cada perfil (**contraseña `123123123`**):
+Ingresá con la contraseña individual que configuraste localmente para cada usuario de demostración. No hay una contraseña compartida publicada.
 
 | Usuario | Perfil | Qué hace en el ciclo |
 |---|---|---|
@@ -144,7 +144,7 @@ Usá el login **tal cual** (mayúsculas, espacios y tildes). Para ir probando lo
 Desde `rescuesync/web-app` (con Postgres levantado). Usan un esquema temporal y no tocan los datos de la app; Bonita y el SN están simulados:
 
 ```bash
-docker compose exec server npm test        # notificaciones + ciclo completo
+docker compose --env-file server/.env exec server npm test        # notificaciones + ciclo completo
 ```
 
 O desde `web-app/server` con Node local: `npm test`. `npm run test:sn` prueba contra el SN real (`SN_TEST_URL`, por defecto `http://localhost:5000`; se saltea si no responde).
@@ -168,8 +168,8 @@ Navegador ──► server Express (/api/auth/*) ──► Bonita (/bonita/login
 
 ```bash
 cd rescuesync/web-app/client && npm install                      # si cambió algún package.json
-cd ../ && docker compose up -d --build -V                         # reconstruye el server
-docker compose exec server npm run migrate:up                    # migraciones nuevas
+cd ../ && docker compose --env-file server/.env up -d --build -V                         # reconstruye el server
+docker compose --env-file server/.env exec server npm run migrate:up                    # migraciones nuevas
 ```
 
 Si cambió algún `.env.example`, copiá las variables nuevas a tu `.env`. Si cambió el proceso de Bonita: pull del repo de Bonita, reabrir Studio y desplegar la versión nueva del pool. Los casos viejos conservan la versión con la que arrancaron: para probar, creá una emergencia nueva.
@@ -188,12 +188,12 @@ TOKEN=$(curl -s -X POST $SN/auth/login -H 'Content-Type: application/json' \
   | python3 -c 'import sys,json;print(json.load(sys.stdin)["accessToken"])')
 
 # 1) liberar lo comprometido de cada emergencia (idempotente)
-for id in $(docker compose exec -T postgres psql -U rescuesync -d rescuesync -Atc "select id from emergencies" | tr -d '\r'); do
+for id in $(docker compose --env-file server/.env exec -T postgres psql -U rescuesync -d rescuesync -Atc "select id from emergencies" | tr -d '\r'); do
   curl -s -X POST "$SN/emergencias/$id/cierre" -H "Authorization: Bearer $TOKEN"; echo
 done
 
 # 2) vaciar la base de la web-app (conserva la tabla de ONGs)
-docker compose exec -T postgres psql -U rescuesync -d rescuesync -c "TRUNCATE emergencies CASCADE;"
+docker compose --env-file server/.env exec -T postgres psql -U rescuesync -d rescuesync -c "TRUNCATE emergencies CASCADE;"
 ```
 
 3. En el Portal de Bonita (http://localhost:8080/bonita, usuario `Dirección`): **Administrator → Cases** → borrar los casos abiertos. **No** borrar el proceso desplegado.
@@ -203,11 +203,11 @@ docker compose exec -T postgres psql -U rescuesync -d rescuesync -c "TRUNCATE em
 
 Cada integrante crea sus `.env` a partir de los `.env.example` (`web-app/server/.env.example`, `web-app/client/.env.example`); nunca se commitean.
 
-Si cambiás `DB_USER` / `DB_PASSWORD` / `DB_NAME`, hacelo también en un `web-app/.env` (al lado de `docker-compose.yml`): el contenedor de Postgres no lee `server/.env`.
+Los comandos de Docker Compose de `web-app` leen las variables desde `server/.env` mediante `--env-file server/.env`. `DB_USER`, `DB_PASSWORD` y `DB_NAME` deben coincidir con los datos de conexión de la base local.
 
 ## Migraciones (Postgres)
 
-`migrate:up` ya está en el paso 1. Otros comandos, desde `web-app/server` (o con `docker compose exec server …`):
+`migrate:up` ya está en el paso 1. Otros comandos, desde `web-app/server` (o, desde `web-app`, con `docker compose --env-file server/.env exec server …`):
 
 ```bash
 npm run migrate:create -- nombre-migracion    # crea una migración nueva
@@ -219,18 +219,18 @@ Detalle en [`web-app/server/MIGRATIONS.md`](./web-app/server/MIGRATIONS.md).
 ## Apagar
 
 ```bash
-docker compose down        # conserva los datos
-docker compose down -v     # borra también los datos de Postgres (no lo uses para "reiniciar": ver sección de limpieza)
+docker compose --env-file server/.env down        # conserva los datos
+docker compose --env-file server/.env down -v     # borra también los datos de Postgres (no lo uses para "reiniciar": ver sección de limpieza)
 ```
 
 ## Problemas frecuentes
 
 | Síntoma | Causa y solución |
 |---|---|
-| "El Sistema Nacional rechazó el login de integración" | `SN_INTEGRATION_PASSWORD` (o el parámetro `snClave`) mal copiado; revisar `O` vs `0`. Después de editar el `.env`: `docker compose up -d --force-recreate server`. |
+| "El Sistema Nacional rechazó el login de integración" | `SN_INTEGRATION_PASSWORD` (o el parámetro `snClave`) mal copiado; revisar `O` vs `0`. Después de editar el `.env`: `docker compose --env-file server/.env up -d --force-recreate server`. |
 | El login de la app falla | Bonita Studio cerrado, organización sin desplegar, o usuario mal tipeado (respetar mayúsculas y espacios). |
 | La emergencia se crea pero responde `bonitaWarning` | El proceso no está desplegado y activo en Bonita, o el nombre no coincide con `BONITA_PROCESS_NAME`. |
 | Mi inventario: "Tu ONG todavía no está dada de alta en el Sistema Nacional" | El `ref` de la ONG (grupo del usuario en Bonita) no existe en el SN. Crearla con `POST /ongs` (ver guía de pruebas). |
 | Primer pedido al SN muy lento o un 5xx al azar | Render estaba dormido; esperar ~1 minuto y reintentar (los conectores tienen timeouts de 90 s). |
 | En Studio, **Finish** deshabilitado en *Configure* | Falta el mapeo de actores, los parámetros o la autenticación (ver paso 4 de la instalación). |
-| Una tarea de Bonita queda en *Failed* | Portal → **Task list → Failed flow nodes**: el detalle indica qué conector falló; el log del backend (`docker compose logs server`) muestra la respuesta. |
+| Una tarea de Bonita queda en *Failed* | Portal → **Task list → Failed flow nodes**: el detalle indica qué conector falló; el log del backend (`docker compose --env-file server/.env logs server`) muestra la respuesta. |

@@ -31,14 +31,14 @@ services:
       # que queda en server/.env, para cuando se corre algo fuera de
       # Docker, como las migraciones desde la terminal). Sin esta línea
       # el server intenta conectarse a sí mismo y falla con ECONNREFUSED.
-      DATABASE_URL: postgresql://${DB_USER:-rescuesync}:${DB_PASSWORD:-changeme}@postgres:5432/${DB_NAME:-rescuesync}
+      DATABASE_URL: postgresql://${DB_USER:-rescuesync}:${DB_PASSWORD:?Configure_DB_PASSWORD_in_local_env}@postgres:5432/${DB_NAME:-rescuesync}
 
   postgres:
     image: postgres:16-alpine
     environment:
       POSTGRES_DB: ${DB_NAME:-rescuesync}
       POSTGRES_USER: ${DB_USER:-rescuesync}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-changeme}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Configure_DB_PASSWORD_in_local_env}
     ports:
       - "5432:5432"
     volumes:

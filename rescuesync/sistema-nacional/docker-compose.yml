@@ -10,7 +10,7 @@ services:
     environment:
       # Adentro de la red de Compose, Postgres se resuelve por el nombre del
       # servicio y escucha en 5432 (el 5433 es solo el puerto publicado al host).
-      DATABASE_URL: postgresql://${SN_DB_USER:-sn}:${SN_DB_PASSWORD:-changeme}@postgres:5432/${SN_DB_NAME:-sistema_nacional}
+      DATABASE_URL: postgresql://${SN_DB_USER:-sn}:${SN_DB_PASSWORD:?Configure_SN_DB_PASSWORD_in_local_env}@postgres:5432/${SN_DB_NAME:-sistema_nacional}
       NODE_ENV: development
     # Mismo arranque que producción, pero con --watch para recargar al editar.
     command: sh -c "npx node-pg-migrate up && node scripts/seed.js && node --watch src/index.js"
@@ -30,7 +30,7 @@ services:
     environment:
       POSTGRES_DB: ${SN_DB_NAME:-sistema_nacional}
       POSTGRES_USER: ${SN_DB_USER:-sn}
-      POSTGRES_PASSWORD: ${SN_DB_PASSWORD:-changeme}
+      POSTGRES_PASSWORD: ${SN_DB_PASSWORD:?Configure_SN_DB_PASSWORD_in_local_env}
     ports:
       - '5433:5432'
     volumes:
